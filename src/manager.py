@@ -1,4 +1,4 @@
-from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
+from src.models import Apartment, Bill, BlacklistedTenant, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
 from typing import List, Tuple
 
 class Manager:
@@ -9,8 +9,8 @@ class Manager:
         self.tenants = {}
         self.transfers = []
         self.bills = []
-        self.transfer_min_amount_pln: float = 1.0
-        self.transfer_max_amount_pln: float = 10000.0       
+        self.blacklist = []
+       
         self.load_data()
 
     def load_data(self):
@@ -18,6 +18,7 @@ class Manager:
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
         self.bills = Bill.from_json_file(self.parameters.bills_json_path)
+        self.blacklist = BlacklistedTenant.from_json_file(self.parameters.blacklist_json_path)
 
     def check_tenants_apartment_keys(self) -> bool:
         for tenant in self.tenants.values():
@@ -116,17 +117,17 @@ class Manager:
             raise ValueError("Apartment key does not exist")
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
 
-    def set_transfer_limits(self, min_amount_pln: float, max_amount_pln: float) -> None:
-        if min_amount_pln > max_amount_pln:
-            raise ValueError("Minimum transfer amount cannot be greater than maximum transfer amount")
-        self.transfer_min_amount_pln = min_amount_pln
-        self.transfer_max_amount_pln = max_amount_pln
+    @staticmethod
+    def _normalize_name(name: str) -> str:
+        return ' '.join(name.split()).casefold()
 
-    def is_transfer_amount_valid(self, transfer: Transfer) -> bool:
-        return self.transfer_min_amount_pln <= transfer.amount_pln <= self.transfer_max_amount_pln
+    def get_blacklist_entry(self, tenant: str | Tenant) -> BlacklistedTenant | None:
+        name = tenant.name if isinstance(tenant, Tenant) else tenant
+        normalized = self._normalize_name(name)
+        for entry in self.blacklist:
+            if self._normalize_name(entry.name) == normalized:
+                return entry
+        return None
 
-    def validate_transfers(self) -> List[Transfer]:
-        return [
-            transfer for transfer in self.transfers
-            if not self.is_transfer_amount_valid(transfer)
-        ]
+    def is_tenant_blacklisted(self, tenant: str | Tenant) -> bool:
+        return self.get_blacklist_entry(tenant) is not None

@@ -85,17 +85,17 @@ class Bill(BaseModel):
         return [Bill(**bill) for bill in data]
 
 
-class BlacklistEntry(BaseModel):
+class BlacklistedTenant(BaseModel):
     name: str
     reason: str
 
     @staticmethod
-    def from_json_file(file_path: str) -> List['BlacklistEntry']:
+    def from_json_file(file_path: str) -> List['BlacklistedTenant']:
         data = None
         with open(file_path, 'r') as file:
             data = json.load(file)
         assert isinstance(data, list), "Expected a list of blacklist entries"
-        return [BlacklistEntry(**entry) for entry in data]
+        return [BlacklistedTenant(**entry) for entry in data]
 
 
 class ApartmentSettlement(BaseModel):

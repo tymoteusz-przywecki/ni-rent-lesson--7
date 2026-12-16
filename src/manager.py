@@ -1,4 +1,4 @@
-from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
+from src.models import Apartment, Bill, BlacklistEntry, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
 from typing import List, Tuple
 
 class Manager:
@@ -9,6 +9,7 @@ class Manager:
         self.tenants = {}
         self.transfers = []
         self.bills = []
+        self.blacklist = []
        
         self.load_data()
 
@@ -17,6 +18,7 @@ class Manager:
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
         self.bills = Bill.from_json_file(self.parameters.bills_json_path)
+        self.blacklist = BlacklistEntry.from_json_file(self.parameters.blacklist_json_path)
 
     def check_tenants_apartment_keys(self) -> bool:
         for tenant in self.tenants.values():
@@ -114,3 +116,18 @@ class Manager:
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
+
+    @staticmethod
+    def _normalize_name(name: str) -> str:
+        return ' '.join(name.split()).casefold()
+
+    def get_blacklist_entry(self, tenant: str | Tenant) -> BlacklistEntry | None:
+        name = tenant.name if isinstance(tenant, Tenant) else tenant
+        normalized = self._normalize_name(name)
+        for entry in self.blacklist:
+            if self._normalize_name(entry.name) == normalized:
+                return entry
+        return None
+
+    def is_tenant_blacklisted(self, tenant: str | Tenant) -> bool:
+        return self.get_blacklist_entry(tenant) is not None

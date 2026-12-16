@@ -10,7 +10,8 @@ class Manager:
         self.transfers = []
         self.bills = []
         self.blacklist = []
-       
+        self.transfer_min_amount_pln: float = 1.0
+        self.transfer_max_amount_pln: float = 10000.0
         self.load_data()
 
     def load_data(self):
@@ -131,3 +132,18 @@ class Manager:
 
     def is_tenant_blacklisted(self, tenant: str | Tenant) -> bool:
         return self.get_blacklist_entry(tenant) is not None
+
+    def set_transfer_limits(self, min_amount_pln: float, max_amount_pln: float) -> None:
+        if min_amount_pln > max_amount_pln:
+            raise ValueError("Minimum transfer amount cannot be greater than maximum transfer amount")
+        self.transfer_min_amount_pln = min_amount_pln
+        self.transfer_max_amount_pln = max_amount_pln
+
+    def is_transfer_amount_valid(self, transfer: Transfer) -> bool:
+        return self.transfer_min_amount_pln <= transfer.amount_pln <= self.transfer_max_amount_pln
+
+    def validate_transfers(self) -> List[Transfer]:
+        return [
+            transfer for transfer in self.transfers
+            if not self.is_transfer_amount_valid(transfer)
+        ]
